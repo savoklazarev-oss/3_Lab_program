@@ -1,0 +1,232 @@
+program Lab3;
+uses Crt, Math;
+
+var
+  a, b, h: real;
+  areaValue: real;
+  hasAB, hasH: boolean;
+
+function ReadReal(prompt: string): real;
+var
+  s: string;
+  code, i: integer;
+  r: real;
+begin
+  repeat
+    write(prompt);
+    readln(s);
+
+    { поддержка ввода с запятой }
+    for i := 1 to Length(s) do
+      if s[i] = ',' then s[i] := '.';
+
+    Val(s, r, code);
+    if code <> 0 then
+      writeln('Неверный формат ввода. Введите число.');
+  until code = 0;
+
+  ReadReal := r;
+end;
+
+{ исходная функция }
+function F(x: real): real;
+begin
+  F := x*x*x - x*x - 4*x + 16;
+end;
+
+{ "положительная часть" по OY: площадь считаем только там, где y>0 }
+function FPos(x: real): real;
+var y: real;
+begin
+  y := F(x);
+  if y > 0 then FPos := y else FPos := 0;
+end;
+
+{ метод правых прямоугольников для площади над OX на [a;b] }
+function RightRectArea(a, b, h: real): real;
+var
+  xLeft, xRight, sum, width: real;
+begin
+  if b <= a then
+  begin
+    RightRectArea := 0;
+    exit;
+  end;
+
+  sum := 0;
+  xLeft := a;
+
+  while xLeft < b do
+  begin
+    xRight := xLeft + h;
+    if xRight > b then xRight := b;
+
+    width := xRight - xLeft;
+
+    { правый конец отрезка -> xRight }
+    sum := sum + width * FPos(xRight);
+
+    xLeft := xRight;
+  end;
+
+  RightRectArea := sum;
+end;
+
+procedure Pause;
+begin
+  writeln;
+  writeln('Нажмите Enter для продолжения...');
+  readln;
+end;
+
+procedure InputLimits;
+begin
+  repeat
+    a := ReadReal('Введите нижний предел a = ');
+    b := ReadReal('Введите верхний предел b = ');
+    if a > b then writeln('Ошибка: должно быть a <= b.');
+  until a <= b;
+
+  hasAB := true;
+end;
+
+procedure InputStep;
+begin
+  if not hasAB then
+  begin
+    writeln('Сначала задайте пределы интегрирования (пункт 1).');
+    Pause;
+    exit;
+  end;
+
+  if (b - a) = 0 then
+  begin
+    writeln('Интервал нулевой (a=b), площадь будет 0. Шаг не важен.');
+    h := 1;
+    hasH := true;
+    exit;
+  end;
+
+  repeat
+    h := ReadReal('Введите шаг разбиения h (>0) = ');
+
+    if h <= 0 then
+      writeln('Ошибка: шаг должен быть > 0.')
+    else if h > (b - a) then
+      writeln('Ошибка: шаг не должен быть больше длины интервала (b-a).');
+  until (h > 0) and (h <= (b - a));
+
+  hasH := true;
+end;
+
+procedure CalcArea;
+begin
+  if not hasAB then
+  begin
+    writeln('Не заданы пределы интегрирования (пункт 1).');
+    Pause;
+    exit;
+  end;
+
+  if not hasH then
+  begin
+    writeln('Не задан шаг разбиения (пункт 2).');
+    Pause;
+    exit;
+  end;
+
+  areaValue := RightRectArea(a, b, h);
+  writeln('Площадь (правые прямоугольники, y>=0) = ', areaValue:0:10);
+  Pause;
+end;
+
+procedure EstimateError;
+var
+  I1, I2, absErr, relErr: real;
+begin
+  if not hasAB then
+  begin
+    writeln('Не заданы пределы интегрирования (пункт 1).');
+    Pause;
+    exit;
+  end;
+
+  if not hasH then
+  begin
+    writeln('Не задан шаг разбиения (пункт 2).');
+    Pause;
+    exit;
+  end;
+
+  { Оценка погрешности по Рунге:
+    p=1 для метода прямоугольников => |I(h/2)-I(h)|/(2^p-1) = |I2-I1| }
+  I1 := RightRectArea(a, b, h);
+  I2 := RightRectArea(a, b, h/2);
+
+  absErr := Abs(I2 - I1);
+
+  writeln('I(h)   = ', I1:0:10);
+  writeln('I(h/2) = ', I2:0:10);
+  writeln('Оценка абсолютной погрешности ≈ |I(h/2)-I(h)| = ', absErr:0:10);
+
+  if I2 <> 0 then
+  begin
+    relErr := absErr / Abs(I2) * 100;
+    writeln('Оценка относительной погрешности ≈ ', relErr:0:6, ' %');
+  end
+  else
+    writeln('Относительная погрешность не определена (I=0).');
+
+  Pause;
+end;
+
+procedure Menu;
+var
+  choice: integer;
+begin
+  repeat
+    ClrScr;
+    writeln('Лабораторная работа №3');
+    writeln('Площадь фигуры под кривой и над осью OX (y>=0)');
+    writeln('f(x) = x^3 - x^2 - 4x + 16');
+    writeln;
+
+    writeln('Текущие значения:');
+    if hasAB then writeln(' a = ', a:0:6, '   b = ', b:0:6)
+             else writeln(' a,b не заданы');
+    if hasH  then writeln(' h = ', h:0:10)
+             else writeln(' h не задан');
+             writeln;
+    writeln('1 - Ввести пределы интегрирования [a, b]');
+    writeln('2 - Ввести шаг разбиения h');
+    writeln('3 - Вычислить площадь (метод правых прямоугольников)');
+    writeln('4 - Оценить погрешность (Рунге: h и h/2)');
+    writeln('0 - Выход');
+    writeln;
+
+    write('Выбор: ');
+    readln(choice);
+
+    case choice of
+      1: InputLimits;
+      2: InputStep;
+      3: CalcArea;
+      4: EstimateError;
+      0: ; { выход }
+    else
+      writeln('Неверный пункт меню.');
+      Pause;
+    end;
+
+  until choice = 0;
+end;
+
+begin
+  hasAB := false;
+  hasH := false;
+
+  a := 0; b := 0; h := 0.1;
+  areaValue := 0;
+
+  Menu;
+end.
