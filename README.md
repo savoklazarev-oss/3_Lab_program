@@ -1,1 +1,0 @@
-# 3_Lab_program
